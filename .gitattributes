@@ -1,0 +1,7 @@
+# Chuẩn hoá xuống dòng: trong repo lưu LF, máy Windows checkout ra CRLF (KiCad đọc được cả hai)
+* text=auto
+
+*.png  binary
+*.jpg  binary
+*.pdf  binary
+*.zip  binary
