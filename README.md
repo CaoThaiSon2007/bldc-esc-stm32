@@ -36,7 +36,7 @@ ESC (bộ nghịch lưu 3 pha) tự thiết kế để điều khiển động c
 flowchart TD
     subgraph IN["Nguồn vào & bảo vệ (12–24 VDC)"]
         direction LR
-        J1["J1<br/>KF301-2P"] --> F1["F1<br/>Cầu chì chậm T4A"]
+        J1["J1<br/>KF-5.08-2-V"] --> F1["F1<br/>Cầu chì chậm T4A"]
         F1 --> Q1["Q1 IRF4905S<br/>chống ngược cực"]
         Q1 --> BIN["BATT_IN<br/>TVS SMAJ28A"]
         BIN --> RS1["RS1 2 mΩ<br/>shunt high-side"]
@@ -45,14 +45,14 @@ flowchart TD
 
     subgraph POW["Tầng công suất"]
         direction LR
-        CBUS["Tụ bus<br/>470 µF + gốm"] --> BRIDGE["Cầu 3 pha<br/>6× IRFZ44N"]
+        CBUS["Tụ bus<br/>470 µF + 3×4,7 µF"] --> BRIDGE["Cầu 3 pha<br/>6× IRFZ44N"]
         BRIDGE --> J2["J2<br/>Phase A/B/C"]
         J2 --> MOTOR["Motor<br/>A2212-1400KV"]
     end
 
     subgraph AUX["Nguồn phụ"]
         direction LR
-        BUCK["Buck LMR54406"] --> V12["+12V"]
+        BUCK["Buck XL4015E1"] --> V12["+12V (11,67 V)"]
         V12 --> LDO["LM7805 + SS34"]
         LDO --> V5["+5V"]
         V5 -->|"LDO Blue Pill"| V33["+3.3V"]
@@ -60,7 +60,7 @@ flowchart TD
 
     subgraph CTRL["Điều khiển & cảm biến"]
         direction LR
-        INA["INA186A3 ×100<br/>đo dòng bus"] --> MCU["STM32F103C8T6<br/>Blue Pill"]
+        INA["Khuếch đại dòng<br/>(dự kiến INA186A3)"] --> MCU["STM32F103C8T6<br/>Blue Pill"]
         VSENSE["Chia áp VSENSE"] --> MCU
         BEMF["Chia áp BEMF<br/>+ trung tính ảo"] --> MCU
         J3["J3 ga RC PWM"] --> MCU
@@ -80,12 +80,13 @@ flowchart TD
 
 | Khối | Linh kiện | Ghi chú |
 |---|---|---|
-| Đầu vào | Domino KF301-2P, cầu chì chậm T4A 250 V (TE5), P-MOSFET IRF4905S + Zener BZX84C12, TVS SMAJ28A-E3/61 | Chống ngược cực sụt áp chỉ vài chục mV thay cho diode Schottky |
-| Cầu nghịch lưu | 6 × IRFZ44N (TO-220, 55 V, 17,5 mΩ) | R gate 22 Ω, pull-down G–S 47 kΩ |
+| Đầu vào | Domino rút cắm KF-5.08-2-V, cầu chì chậm T4A 250 V (TE5), P-MOSFET IRF4905S + Zener BZX84C12, TVS SMAJ28A-E3/61 | Chống ngược cực sụt áp chỉ vài chục mV thay cho diode Schottky |
+| Cầu nghịch lưu | 6 × IRFZ44N (TO-220, 55 V, 17,5 mΩ), ra động cơ qua domino KF-5.08-3-R | R gate 22 Ω, pull-down G–S 47 kΩ |
+| Tụ bus | Panasonic FC 470 µF 35 V low-ESR + 100 nF + 3 × 4,7 µF 50 V (1206) sát cầu | |
 | Gate driver | 3 × IR2113 (DIP-14), bootstrap UF4007 + 1 µF | IR2113 không có dead-time nội, dead-time tạo bằng TIM1 |
 | Vi điều khiển | STM32F103C8T6 trên Blue Pill (72 MHz) | PWM từ TIM1, nạp qua ST-LINK V2 |
-| Nguồn phụ | Buck LMR54406DBVR (+12,0 V), LM7805 + SS34 (+5 V), LDO 3,3 V có sẵn trên Blue Pill | Tải +12 V khoảng 85–130 mA |
-| Đo dòng | Shunt 2 mΩ (2512) high-side + INA186A3IDCKR (gain 100) | 0,20 V/A, thang đo đến ~16,3 A |
+| Nguồn phụ | Buck XL4015E1 (+11,67 V), LM7805 + SS34B (+5 V), LDO 3,3 V có sẵn trên Blue Pill | Tải +12 V khoảng 85–130 mA |
+| Đo dòng | Shunt 2 mΩ (2512) high-side + IC khuếch đại dòng (dự kiến INA186A3IDCKR, gain 100) | 0,20 V/A, thang đo đến ~16,3 A; IC có thể đổi theo hàng có sẵn |
 | Đo điện áp | Chia áp 10 kΩ / 1 kΩ (1/11) + 100 nF | Đỉnh 2,29 V ở 25,2 V |
 | Phản hồi BEMF | 3 cầu chia 10 kΩ / 1 kΩ + mạng sao 3 × 10 kΩ | Không gắn tụ lọc để không trễ pha điểm cắt 0 |
 | Ga | Header 1×03 cho mạch test servo STV2.3 (RC PWM 50 Hz, 1–2 ms) | ESC cấp +5 V cho STV2.3 |
@@ -103,6 +104,8 @@ flowchart TD
 - **TVS SMAJ28A** (V<sub>RWM</sub> 28 V, V<sub>C</sub> ≤ 45,4 V) xả xung quá áp khi cắm nóng hoặc khi năng lượng hồi về từ động cơ.
 
 ### 3.2. Đo dòng high-side
+
+> Khối này chưa vẽ. Thiết kế dưới đây dùng INA186A3IDCKR; IC có thể được thay bằng mã khác có sẵn tại TP.HCM, khi đó các hằng số đo dòng sẽ đổi theo.
 
 Shunt đặt ở **phía dương** (giữa `BATT_IN` và `+BATT`) thay vì phía GND. Nhờ vậy toàn bộ mass của cầu công suất, IR2113 và STM32 nằm chung một mặt phẳng `GND`, tránh ground bounce làm nhiễu ADC BEMF và vượt giới hạn V<sub>SS</sub>–COM ±5 V của IR2113.
 
@@ -128,13 +131,14 @@ Shunt đặt ở **phía dương** (giữa `BATT_IN` và `+BATT`) thay vì phía
 
 | Rail | Nguồn tạo | Cấp cho |
 |---|---|---|
-| +12 V | Buck LMR54406 (FB 100 kΩ / 7,15 kΩ) | VCC 3 × IR2113, anode diode bootstrap, đầu vào LM7805 |
-| +5 V | LM7805 → Schottky SS34 | Chân 5V Blue Pill, chân 2 của J3 |
+| +12 V | Buck XL4015E1, L1 47 µH, diode SS34B, FB 10 kΩ / 1,2 kΩ → 11,67 V | VCC 3 × IR2113, anode diode bootstrap, đầu vào LM7805 |
+| +5 V | LM7805 → Schottky SS34B | Chân 5V Blue Pill, chân 2 của J3 |
 | +3.3 V | LDO trên Blue Pill | VDD 3 × IR2113, VS của INA186, pull-up `/SD` |
 
 - Phải có rail +12 V riêng vì gate IRFZ44N và VCC IR2113 không chịu được 24 V.
-- Chọn đúng 12,0 V (không phải 10 V) để sau sụt áp ~1 V trên UF4007, điện áp bootstrap vẫn ~11 V, trên ngưỡng UVLO V<sub>BSUV+</sub> max 9,7 V của IR2113.
-- SS34 chặn dòng ngược khi vừa cấp nguồn ESC vừa cắm USB-C / ST-LINK.
+- XL4015E1 dùng P-MOSFET nội nên đạt duty 100 %: ngay cả khi cấp 12 V, rail vẫn giữ ~11,5–11,7 V. Sau sụt áp ~1 V trên UF4007, điện áp bootstrap còn ~10,7 V, trên ngưỡng UVLO V<sub>BSUV+</sub> max 9,7 V của IR2113.
+- XL4015E1 chịu tối đa 40 V; TVS SMAJ28A kẹp xung thực tế ở ~36–39 V.
+- SS34B chặn dòng ngược khi vừa cấp nguồn ESC vừa cắm USB-C / ST-LINK.
 
 ### 3.5. Gate driver & bootstrap
 
@@ -253,11 +257,12 @@ Telemetry xuất dạng CSV qua USB CDC mỗi 50–100 ms (`t_ms, state, vbus_mV
 - [x] J2 (motor), J3 (ga, có R26 1 kΩ vào PB6), pull-up `/SD` R27 10 kΩ
 - [x] Tách rail `+12V` khỏi `+BATT` cho VCC IR2113 và diode bootstrap; gộp `PGND` vào `GND`; bỏ shunt low-side cũ
 - [x] Gán footprint cho toàn bộ linh kiện hiện có, gắn No-Connect chân Blue Pill thừa
-- [ ] **Buck LMR54406 tạo +12 V**, nâng tụ VCC IR2113 lên 10 µF + 100 nF
-- [ ] **LM7805 + SS34 tạo +5 V** cho Blue Pill
-- [ ] **Shunt RS1 2 mΩ + INA186A3** nối `BATT_IN` sang `+BATT` (tùy chọn LM393 → TIM1_BKIN)
-- [ ] 3 tụ gốm 4,7 µF 50 V sát cầu; tùy chọn LED nguồn, test point, lỗ M3
-- [ ] ERC sạch: còn 10 vi phạm (5 `power_pin_not_driven` chờ 3 khối nguồn trên, 5 `endpoint_off_grid`)
+- [x] Buck XL4015E1 tạo +12 V; nâng tụ VCC IR2113 lên 10 µF + 100 nF
+- [x] 3 tụ gốm 4,7 µF 50 V sát cầu (C14–C16)
+- [ ] **LM7805 + SS34B tạo +5 V** cho Blue Pill (P0-2)
+- [ ] **Shunt RS1 2 mΩ + IC đo dòng high-side** nối `BATT_IN` sang `+BATT` (P0-3, tùy chọn LM393 → TIM1_BKIN)
+- [ ] Tùy chọn: LED nguồn, test point, lỗ M3
+- [ ] ERC sạch: còn 10 vi phạm (5 `power_pin_not_driven` chờ P0-2/P0-3 và `PWR_FLAG`, 5 `endpoint_off_grid`)
 
 **Sau schematic**
 
@@ -296,7 +301,7 @@ kicad-cli sch export bom ESC.kicad_sch -o bom.csv
 ## 8. Lưu ý an toàn khi thử mạch
 
 > [!CAUTION]
-> Schematic hiện tại **chưa có Buck +12 V**. Không cấp nguồn cho mạch hàn theo bản này: VCC của IR2113 và gate MOSFET không chịu được 24 V.
+> Schematic hiện tại **chưa có nguồn +5 V cho Blue Pill (P0-2) và khối đo dòng (P0-3)**, `BATT_IN` chưa nối sang `+BATT`. Không cấp nguồn hay chạy firmware cho đến khi xong 2 khối này, ERC sạch và qua bước kiểm tra nguội.
 
 - Cấp nguồn lần đầu bằng **nguồn lab có giới hạn dòng** (12–15 V, 0,2–1 A), chưa cắm Blue Pill và motor.
 - Kiểm tra dead-time bằng chế độ test complementary riêng trước khi nối motor.
@@ -316,9 +321,9 @@ Datasheet:
 - [IR2110/IR2113 (PD60147)](https://docs.rs-online.com/7ee1/0900766b80a19e85.pdf) · [Infineon AN-978](https://www.infineon.com/dgdl/Infineon-ApplicationNote_HV_Floating_MOS_Gate_Drivers-ApplicationNotes-v01_00-EN.pdf)
 - [IRFZ44NPbF](https://www.infineon.com/dgdl/irfz44npbf.pdf?fileId=5546d462533600a40153563b3a9f220d)
 - [UF4001–UF4007](https://www.vishay.com/docs/88755/uf4001.pdf)
-- [LMR54406](https://www.ti.com/lit/ds/symlink/lmr54406.pdf)
+- [XL4015E1](https://www.alldatasheet.com/datasheet-pdf/view/1134362/XLSEMI/XL4015E1.html)
 - [INA186](https://www.ti.com/lit/ds/symlink/ina186.pdf)
 - [LM393](https://www.ti.com/lit/ds/symlink/lm393.pdf)
 - [L78 / L7805](https://www.st.com/resource/en/datasheet/l78.pdf)
 - [STM32F103C8 (DS5319)](https://www.st.com/resource/en/datasheet/stm32f103c8.pdf)
-- [SS32–SS36](https://www.vishay.com/docs/88751/ss32.pdf)
+- [SS32–SS36 (SS34)](https://www.vishay.com/docs/88751/ss32.pdf)
