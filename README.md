@@ -39,7 +39,7 @@ flowchart TD
         J1["J1<br/>KF-5.08-2-V"] --> F1["F1<br/>Cầu chì chậm T4A"]
         F1 --> Q1["Q1 IRF4905S<br/>chống ngược cực"]
         Q1 --> BIN["BATT_IN<br/>TVS SMAJ28A"]
-        BIN --> RS1["RS1 2 mΩ<br/>shunt high-side"]
+        BIN --> RS1["RS1 10 mΩ<br/>shunt high-side"]
         RS1 --> BATT["+BATT"]
     end
 
@@ -60,7 +60,7 @@ flowchart TD
 
     subgraph CTRL["Điều khiển & cảm biến"]
         direction LR
-        INA["Khuếch đại dòng<br/>(dự kiến INA186A3)"] --> MCU["STM32F103C8T6<br/>Blue Pill"]
+        INA["Khuếch đại dòng<br/>INA193 (gain 20)"] --> MCU["STM32F103C8T6<br/>Blue Pill"]
         VSENSE["Chia áp VSENSE"] --> MCU
         BEMF["Chia áp BEMF<br/>+ trung tính ảo"] --> MCU
         J3["J3 ga RC PWM"] --> MCU
@@ -86,7 +86,8 @@ flowchart TD
 | Gate driver | 3 × IR2113 (DIP-14), bootstrap UF4007 + 1 µF | IR2113 không có dead-time nội, dead-time tạo bằng TIM1 |
 | Vi điều khiển | STM32F103C8T6 trên Blue Pill (72 MHz) | PWM từ TIM1, nạp qua ST-LINK V2 |
 | Nguồn phụ | Buck XL4015E1 (+11,67 V), LM7805 + SS34B (+5 V), LDO 3,3 V có sẵn trên Blue Pill | Tải +12 V khoảng 85–130 mA |
-| Đo dòng | Shunt 2 mΩ (2512) high-side + IC khuếch đại dòng (dự kiến INA186A3IDCKR, gain 100) | 0,20 V/A, thang đo đến ~16,3 A; IC có thể đổi theo hàng có sẵn |
+| Đo dòng | Shunt RS1 10 mΩ 1 % 1 W (2512) high-side + INA193 (SOT-23-5, gain 20) | 0,20 V/A, thang đo lý thuyết ~16 A (giới hạn bởi mức bão hòa đầu ra INA193) |
+| Báo nguồn | LED D8 (+12 V, R32 10 kΩ), LED D9 (+5 V, R33 1 kΩ) | |
 | Đo điện áp | Chia áp 10 kΩ / 1 kΩ (1/11) + 100 nF | Đỉnh 2,29 V ở 25,2 V |
 | Phản hồi BEMF | 3 cầu chia 10 kΩ / 1 kΩ + mạng sao 3 × 10 kΩ | Không gắn tụ lọc để không trễ pha điểm cắt 0 |
 | Ga | Header 1×03 cho mạch test servo STV2.3 (RC PWM 50 Hz, 1–2 ms) | ESC cấp +5 V cho STV2.3 |
@@ -105,15 +106,15 @@ flowchart TD
 
 ### 3.2. Đo dòng high-side
 
-> Khối này chưa vẽ. Thiết kế dưới đây dùng INA186A3IDCKR; IC có thể được thay bằng mã khác có sẵn tại TP.HCM, khi đó các hằng số đo dòng sẽ đổi theo.
+`BATT_IN → RS1 (10 mΩ) → +BATT`, khuếch đại bằng U7 INA193 (gain 20 V/V). Thiết kế gốc dùng INA186A3 + 2 mΩ, đổi sang INA193 do INA186 hết hàng tại TP.HCM; độ nhạy giữ nguyên 0,20 V/A.
 
 Shunt đặt ở **phía dương** (giữa `BATT_IN` và `+BATT`) thay vì phía GND. Nhờ vậy toàn bộ mass của cầu công suất, IR2113 và STM32 nằm chung một mặt phẳng `GND`, tránh ground bounce làm nhiễu ADC BEMF và vượt giới hạn V<sub>SS</sub>–COM ±5 V của IR2113.
 
-- INA186A3 đo vi sai 2 đầu shunt theo kiểu **Kelvin 4 dây** qua 2 × 1 kΩ.
-- Lọc đầu vào: 47 nF vi sai, 2 × 1 nF common-mode (C<sub>cm</sub> ≤ C<sub>diff</sub>/10), f<sub>3dB</sub> ≈ 1,68 kHz.
-- Đầu ra qua 1 kΩ + 10 nF vào `PA0`.
-- Tại 3 A: sụt áp shunt 6 mV, ra 0,60 V, tỏa nhiệt 0,018 W.
-- Tùy chọn: comparator LM393 so ngưỡng ~5 A nối vào `PB12 (TIM1_BKIN)` để phần cứng khóa PWM tức thì; khi đó `/SD` dời sang `PB5`.
+- INA193 đo vi sai 2 đầu shunt theo kiểu **Kelvin 4 dây** qua R29/R30.
+- Lọc đầu vào: R29/R30 22 Ω + C28 100 nF vi sai, f<sub>3dB</sub> ≈ 36 kHz. Khi hàn nên dùng **10 Ω** (datasheet INA19x khuyến nghị trở nối tiếp ≤ 10 Ω để giảm sai số gain), f<sub>3dB</sub> khi đó ≈ 80 kHz.
+- Đầu ra qua R31 1 kΩ + C30 100 nF (f<sub>3dB</sub> ≈ 1,6 kHz) vào `PA0`. INA193 cấp từ +3.3 V, tụ C29 100 nF.
+- Tại 3 A: sụt áp shunt 30 mV, ra 0,60 V, tỏa nhiệt 0,09 W.
+- Tùy chọn cho bản PCB sau (bản hiện tại **không có**): comparator LM393 so ngưỡng ~5 A nối vào `PB12 (TIM1_BKIN)` để phần cứng khóa PWM tức thì; khi đó `/SD` dời sang `PB5`.
 
 ### 3.3. Tầng công suất
 
@@ -133,7 +134,7 @@ Shunt đặt ở **phía dương** (giữa `BATT_IN` và `+BATT`) thay vì phía
 |---|---|---|
 | +12 V | Buck XL4015E1, L1 47 µH, diode SS34B, FB 10 kΩ / 1,2 kΩ → 11,67 V | VCC 3 × IR2113, anode diode bootstrap, đầu vào LM7805 |
 | +5 V | LM7805 → Schottky SS34B | Chân 5V Blue Pill, chân 2 của J3 |
-| +3.3 V | LDO trên Blue Pill | VDD 3 × IR2113, VS của INA186, pull-up `/SD` |
+| +3.3 V | LDO trên Blue Pill | VDD 3 × IR2113, V+ của INA193, pull-up `/SD` |
 
 - Phải có rail +12 V riêng vì gate IRFZ44N và VCC IR2113 không chịu được 24 V.
 - XL4015E1 dùng P-MOSFET nội nên đạt duty 100 %: ngay cả khi cấp 12 V, rail vẫn giữ ~11,5–11,7 V. Sau sụt áp ~1 V trên UF4007, điện áp bootstrap còn ~10,7 V, trên ngưỡng UVLO V<sub>BSUV+</sub> max 9,7 V của IR2113.
@@ -164,10 +165,12 @@ Shunt đặt ở **phía dương** (giữa `BATT_IN` và `+BATT`) thay vì phía
 | PA8 / PA9 / PA10 | `HINA` / `HINB` / `HINC` | TIM1_CH1–3 | PWM FET cao pha A/B/C |
 | PB13 / PB14 / PB15 | `LINA` / `LINB` / `LINC` | TIM1_CH1N–3N | Điều khiển FET thấp pha A/B/C |
 | PB12 | `/SD` | GPIO (mặc định HIGH = tắt) | Ngắt khẩn cả 3 IR2113 |
-| PA0 | `ISENSE` | ADC1_IN0 | Dòng bus từ INA186 |
-| PA1 / PA2 / PA3 | `FBA` / `FBB` / `FBC` | ADC1_IN1–3 | Điện áp pha thả nổi |
-| PA4 | `FBCOMMON` | ADC2_IN4 | Điểm trung tính ảo |
-| PA5 | `VSENSE` | ADC2_IN5 | Điện áp bus |
+| PA0 | `ISENSE` | ADC_IN0 | Dòng bus từ INA193 |
+| PA1 | `VSENSE` | ADC_IN1 | Điện áp bus |
+| PA2 | `FBCOMMON` | ADC_IN2 | Điểm trung tính ảo |
+| PA3 / PA4 / PA5 | `FBA` / `FBB` / `FBC` | ADC_IN3–5 | Điện áp pha thả nổi |
+
+> Bản đồ chân ADC trên lấy theo schematic/PCB đã đặt mạch (03/12/2026). Kênh nào đọc bằng ADC1, kênh nào bằng ADC2 do firmware chọn khi cấu hình chế độ Dual Simultaneous (PA0–PA5 đều dùng được cho cả hai ADC).
 | PB6 | `THROTTLE` | TIM4_CH1 (chân FT, chịu 5 V) | Đọc xung RC PWM từ J3 |
 | PA11 / PA12 | USB | USB CDC | Telemetry qua cổng Type-C của Blue Pill |
 | PC13 | LED | GPIO | Báo trạng thái / mã lỗi |
@@ -259,17 +262,30 @@ Telemetry xuất dạng CSV qua USB CDC mỗi 50–100 ms (`t_ms, state, vbus_mV
 - [x] Gán footprint cho toàn bộ linh kiện hiện có, gắn No-Connect chân Blue Pill thừa
 - [x] Buck XL4015E1 tạo +12 V; nâng tụ VCC IR2113 lên 10 µF + 100 nF
 - [x] 3 tụ gốm 4,7 µF 50 V sát cầu (C14–C16)
-- [ ] **LM7805 + SS34B tạo +5 V** cho Blue Pill (P0-2)
-- [ ] **Shunt RS1 2 mΩ + IC đo dòng high-side** nối `BATT_IN` sang `+BATT` (P0-3, tùy chọn LM393 → TIM1_BKIN)
-- [ ] Tùy chọn: LED nguồn, test point, lỗ M3
-- [ ] ERC sạch: còn 10 vi phạm (5 `power_pin_not_driven` chờ P0-2/P0-3 và `PWR_FLAG`, 5 `endpoint_off_grid`)
+- [x] LM7805 + SS34B tạo +5 V cho Blue Pill (P0-2)
+- [x] Shunt RS1 10 mΩ + INA193 đo dòng high-side, nối `BATT_IN` sang `+BATT` (P0-3)
+- [x] LED báo nguồn D8/D9, đủ 5 `PWR_FLAG`
+- [x] ERC sạch: 0 lỗi, 0 cảnh báo
 
-**Sau schematic**
+**PCB (bản 1)**
 
-- [ ] Xuất BOM chốt bằng `kicad-cli`, mua nốt linh kiện
-- [ ] Vẽ PCB 2 lớp, DRC sạch, đặt mạch
+- [x] Xuất BOM chốt, mua linh kiện
+- [x] Vẽ PCB 2 lớp 90 × 100 mm: đổ `GND` cả 2 lớp, vùng đồng `+BATT` và `Phase A/B/C`, 4 lỗ M3
+- [x] DRC 0 lỗi (còn 115 cảnh báo silkscreen), PCB khớp schematic, không còn chân chưa nối
+- [x] Xuất gerber và đặt mạch (03/12/2026)
 - [ ] Hàn tay, kiểm tra nguội và nguồn phụ
 - [ ] Viết firmware, bring-up từng bước (ngoại vi → vòng hở → vòng kín 12 V → nghiệm thu 12 V / 24 V)
+
+**Điểm cần lưu ý ở PCB bản 1** (mạch vẫn chạy được, bù khi hàn):
+
+| Vấn đề | Xử lý khi hàn | Sửa ở bản PCB sau |
+|---|---|---|
+| 3 × IR2113 nằm hàng trên, xa cột FET: dây gate dài (GLA ≈ 84 mm, GHA ≈ 60 mm, GLB ≈ 51 mm) | Giữ R gate 22 Ω; nếu scope thấy gate dao động thì tăng R1–R6 lên 33–47 Ω. Giữ dead-time 1 µs | Đặt mỗi IR2113 sát cặp FET, HO/LO → gate < 15 mm, dây VS đi sát HO |
+| Tụ bus C10, C14–C16 cách cột FET 12–20 mm | Hàn thêm mỗi pha 1 tụ gốm 1–4,7 µF 50 V ở mặt dưới, nối chân Drain FET cao ↔ Source FET thấp | Mỗi nhánh pha 1 tụ 4,7 µF sát FET |
+| R29/R30 lọc vào INA193 là 22 Ω | Hàn 10 Ω (cùng footprint 0805) | Đổi value trong schematic |
+| Tụ ra buck C19 cách L1 ≈ 17 mm | Không cần | Kéo C19 sát L1/D6, lấy FB tại tụ ra |
+| Silkscreen đè nhau (D6/C10, R4/R20, R2/R18, C11/C14) | Đối chiếu vị trí khi hàn | Dời chữ |
+| TVS D5 SMAJ28A một chiều | Vạch cathode hướng về `BATT_IN`; hàn ngược sẽ đứt F1 ngay khi cấp nguồn | — |
 
 ---
 
@@ -278,7 +294,7 @@ Telemetry xuất dạng CSV qua USB CDC mỗi 50–100 ms (`t_ms, state, vbus_mV
 ```
 ESC.kicad_pro         project KiCad
 ESC.kicad_sch         sơ đồ nguyên lý
-ESC.kicad_pcb         mạch in (chưa vẽ)
+ESC.kicad_pcb         mạch in 2 lớp 90 × 100 mm (bản 1, đã đặt mạch 03/12/2026)
 sym-lib-table         khai báo thư viện symbol của project
 fp-lib-table          khai báo thư viện footprint của project
 libs/BluePill_KiCad/  symbol + footprint Blue Pill tự tạo (xem README.txt bên trong)
@@ -294,16 +310,24 @@ Kiểm tra bằng dòng lệnh:
 kicad-cli sch erc ESC.kicad_sch
 kicad-cli sch export netlist ESC.kicad_sch -o ESC.net
 kicad-cli sch export bom ESC.kicad_sch -o bom.csv
+kicad-cli pcb drc --schematic-parity ESC.kicad_pcb
 ```
+
+Gerber không lưu trong repo (`.gitignore` loại `gerbers/`, `*.gbr`, `*.drl`); xuất lại từ `ESC.kicad_pcb` khi cần.
 
 ---
 
 ## 8. Lưu ý an toàn khi thử mạch
 
 > [!CAUTION]
-> Schematic hiện tại **chưa có nguồn +5 V cho Blue Pill (P0-2) và khối đo dòng (P0-3)**, `BATT_IN` chưa nối sang `+BATT`. Không cấp nguồn hay chạy firmware cho đến khi xong 2 khối này, ERC sạch và qua bước kiểm tra nguội.
+> Hàn và kiểm tra **từng khối** trước khi cấp nguồn cho cả mạch. Chưa cắm Blue Pill, IR2113 và motor cho đến khi các rail +12 V và +5 V đo đúng.
 
-- Cấp nguồn lần đầu bằng **nguồn lab có giới hạn dòng** (12–15 V, 0,2–1 A), chưa cắm Blue Pill và motor.
+- Cấp nguồn lần đầu bằng **nguồn lab có giới hạn dòng** (12 V, 0,2–0,3 A), theo thứ tự:
+  1. Khối vào (J1, F1, Q1, D4, D5) → đo `+BATT`.
+  2. Buck XL4015 → đo `+12V` ≈ 11,6 V.
+  3. LM7805 + D7 → đo `+5V`, rồi mới cắm Blue Pill.
+  4. Hàn đế DIP-14 trước, cắm IR2113 sau khi các rail đúng.
+- Chạy motor lần đầu ở 12 V, duty thấp, giới hạn dòng nguồn 1–2 A; ổn định rồi mới lên 24 V.
 - Kiểm tra dead-time bằng chế độ test complementary riêng trước khi nối motor.
 - Khi đo gate phía cao bằng dao động ký, **không kẹp mass que đo vào Phase**; kẹp mass vào GND bo mạch và dùng phép trừ CH1 − CH2.
 - Đo điện trở dây–dây R<sub>LL</sub> của motor trước khi chạy khởi động, nhập vào cấu hình firmware.
@@ -322,7 +346,7 @@ Datasheet:
 - [IRFZ44NPbF](https://www.infineon.com/dgdl/irfz44npbf.pdf?fileId=5546d462533600a40153563b3a9f220d)
 - [UF4001–UF4007](https://www.vishay.com/docs/88755/uf4001.pdf)
 - [XL4015E1](https://www.alldatasheet.com/datasheet-pdf/view/1134362/XLSEMI/XL4015E1.html)
-- [INA186](https://www.ti.com/lit/ds/symlink/ina186.pdf)
+- [INA193–INA198 (SBOS307)](https://www.ti.com/lit/ds/symlink/ina193.pdf) · [INA186](https://www.ti.com/lit/ds/symlink/ina186.pdf) (thiết kế gốc)
 - [LM393](https://www.ti.com/lit/ds/symlink/lm393.pdf)
 - [L78 / L7805](https://www.st.com/resource/en/datasheet/l78.pdf)
 - [STM32F103C8 (DS5319)](https://www.st.com/resource/en/datasheet/stm32f103c8.pdf)
