@@ -17,6 +17,8 @@ fp-info-cache
 # Output sinh ra khi sản xuất (export lại từ KiCad khi cần)
 production/
 gerbers/
+gerbers.zip
+*-gerbers.zip
 *.gbr
 *.drl
 *.rpt

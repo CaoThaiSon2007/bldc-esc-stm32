@@ -1,0 +1,7 @@
+# Sinh ra khi build
+Debug/
+Release/
+.settings/
+*.exe
+*.elf
+*.launch
